@@ -46,6 +46,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QPlainTextEdit,
+    QListWidgetItem,
     QSplitter,
     QTabWidget,
     QTextEdit,
@@ -185,9 +186,9 @@ class BrowserWidget(QWidget):
         layout.addWidget(self.status)
 
         QShortcut(QKeySequence("Ctrl+L"), self, self.focus_address)
-        QShortcut(QKeySequence("Ctrl+T"), self, self.add_tab)
-        QShortcut(QKeySequence("Ctrl+W"), self, self.close_current_tab)
-        QShortcut(QKeySequence("F11"), self, self.toggle_fullscreen)
+        QShortcut(QKeySequence.StandardKey.AddTab, self, self.add_tab)
+        QShortcut(QKeySequence.StandardKey.Close, self, self.close_current_tab)
+        QShortcut(QKeySequence.StandardKey.FullScreen, self, self.toggle_fullscreen)
         self.add_tab()
 
     def current_view(self) -> QWebEngineView:
@@ -221,11 +222,6 @@ class BrowserWidget(QWidget):
         page.permissionRequested.connect(
             lambda permission, current_view=view: self.handle_permission_request(
                 current_view, permission
-            )
-        )
-        page.featurePermissionRequested.connect(
-            lambda origin, feature, current_page=page: self.handle_feature_permission(
-                current_page, origin, feature
             )
         )
         index = self.tabs.addTab(view, "New Tab")
@@ -316,21 +312,6 @@ class BrowserWidget(QWidget):
             permission.grant()
             if view is self.tabs.currentWidget():
                 self.status.setText("Mouse capture enabled — press Esc to release.")
-
-    @staticmethod
-    def handle_feature_permission(
-        page: QWebEnginePage, origin: QUrl, feature: QWebEnginePage.Feature
-    ) -> None:
-        if (
-            feature == QWebEnginePage.Feature.MouseLock
-            and origin.scheme() in ("http", "https")
-            and origin.host()
-        ):
-            page.setFeaturePermission(
-                origin,
-                feature,
-                QWebEnginePage.PermissionPolicy.PermissionGrantedByUser,
-            )
 
     def handle_fullscreen_request(
         self, view: QWebEngineView, request: QWebEngineFullScreenRequest
@@ -857,10 +838,13 @@ class ArtifacialOS(QMainWindow):
     @staticmethod
     def _label(text: str, *, muted: bool = False, size: int | None = None) -> QLabel:
         label = QLabel(text)
+        styles = []
         if muted:
-            label.setStyleSheet(f"color: {MUTED};")
+            styles.append(f"color: {MUTED};")
         if size is not None:
-            label.setStyleSheet(f"font-size: {size}pt; font-weight: bold;")
+            styles.append(f"font-size: {size}pt; font-weight: bold;")
+        if styles:
+            label.setStyleSheet(" ".join(styles))
         return label
 
     @staticmethod
@@ -1092,8 +1076,6 @@ class ArtifacialOS(QMainWindow):
             ]
             note_list.clear()
             for note in visible:
-                from PySide6.QtWidgets import QListWidgetItem
-
                 item = QListWidgetItem(note["title"] or "Untitled note")
                 item.setData(Qt.ItemDataRole.UserRole, note["id"])
                 note_list.addItem(item)
@@ -1372,12 +1354,11 @@ def main() -> None:
     window.show()
     previous_sigint_handler = signal.signal(signal.SIGINT, lambda *_: app.quit())
     try:
-        exit_code = app.exec()
+        sys.exit(app.exec())
     except KeyboardInterrupt:
-        exit_code = 0
+        sys.exit(0)
     finally:
         signal.signal(signal.SIGINT, previous_sigint_handler)
-    raise SystemExit(exit_code)
 
 
 if __name__ == "__main__":
